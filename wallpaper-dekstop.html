@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harmoni Desktop Islami Interaktif</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #f8fafc; width: 100vw; height: 100vh; overflow: hidden; background: #020617; }
+    input, textarea, select, button { user-select: text !important; -webkit-user-select: text !important; pointer-events: auto !important; font-family: inherit; }
+    #lw-bg-blur { position: fixed; inset: -32px; background-image: url('./wallpaper-bg.jpg'); background-size: cover; background-position: center; filter: blur(28px); opacity: 0; z-index: 0; transition: opacity 0.4s ease; }
+    #lw-bg-full { position: fixed; inset: 0; background-image: url('./wallpaper-bg.jpg'); background-size: cover; background-position: center; opacity: 1; z-index: 1; transition: opacity 0.4s ease; }
+    #lw-bg-dim { position: fixed; inset: 0; background-color: rgba(2, 6, 23, 0.20); pointer-events: none; z-index: 2; }
+    #particle-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+
+    /* Wadah Grid Persentase Presisi Desktop */
+    #lw-stage { position: relative; z-index: 10; width: 100vw; height: 100vh; padding: 14px; display: grid; gap: 12px; pointer-events: none; }
+    #lw-stage > div, #lw-stage .glass-card { min-width: 0; }
+    .photo-slot { display: none; position: relative; border: none; border-radius: 0; overflow: hidden; box-shadow: none; pointer-events: auto; background: transparent; }
+    .photo-slot img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+    #lw-stage[data-pos='left'] .photo-slot img { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%); mask-image: linear-gradient(to right, #000 88%, transparent 100%); }
+    #lw-stage[data-pos='right'] .photo-slot img { -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%); mask-image: linear-gradient(to left, #000 88%, transparent 100%); }
+    #lw-stage[data-pos='center'] .photo-slot img { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%); }
+    .glass-card { background: rgba(10, 18, 34, 0.80); border-color: rgba(52, 211, 153, 0.34); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-width: 1px; border-style: solid; border-radius: 16px; padding: 11px 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42); pointer-events: auto; height: fit-content; position: relative; z-index: 20; }
+    #lw-stage:not([data-pos='full']) .glass-card { padding: 9px 11px; }
+    #lw-stage:not([data-pos='full']) .clock-time { font-size: 1.55rem; }
+    #lw-stage:not([data-pos='full']) .journal-btn { width: 64px; padding: 6px 4px; }
+
+    /* 1. Full: Merata / Kiri-Kanan (Sebar 4 Sudut) */
+    #lw-stage[data-pos='full'][data-wdist='merata'], #lw-stage[data-pos='full'][data-wdist='kiri-kanan'] { grid-template-columns: minmax(300px, 345px) 1fr minmax(310px, 360px); grid-template-rows: auto 1fr auto; }
+    #lw-stage[data-pos='full'][data-wdist='merata'] #w-clock, #lw-stage[data-pos='full'][data-wdist='kiri-kanan'] #w-clock { grid-column: 1; grid-row: 1; align-self: start; }
+    #lw-stage[data-pos='full'][data-wdist='merata'] #w-cal, #lw-stage[data-pos='full'][data-wdist='kiri-kanan'] #w-cal { grid-column: 3; grid-row: 1; align-self: start; }
+    #lw-stage[data-pos='full'][data-wdist='merata'] #w-todoj, #lw-stage[data-pos='full'][data-wdist='kiri-kanan'] #w-todoj { grid-column: 1; grid-row: 3; align-self: end; }
+    #lw-stage[data-pos='full'][data-wdist='merata'] #w-mur, #lw-stage[data-pos='full'][data-wdist='kiri-kanan'] #w-mur { grid-column: 3; grid-row: 3; align-self: end; }
+
+    /* 2. Full: Baris Bawah */
+    #lw-stage[data-pos='full'][data-wdist='bawah'] { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr auto; align-items: end; }
+    #lw-stage[data-pos='full'][data-wdist='bawah'] #w-clock { grid-column: 1; grid-row: 2; }
+    #lw-stage[data-pos='full'][data-wdist='bawah'] #w-cal { grid-column: 2; grid-row: 2; }
+    #lw-stage[data-pos='full'][data-wdist='bawah'] #w-todoj { grid-column: 3; grid-row: 2; }
+    #lw-stage[data-pos='full'][data-wdist='bawah'] #w-mur { grid-column: 4; grid-row: 2; }
+
+    /* 3. Full: Baris Atas */
+    #lw-stage[data-pos='full'][data-wdist='atas'] { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
+    #lw-stage[data-pos='full'][data-wdist='atas'] #w-clock { grid-column: 1; grid-row: 1; }
+    #lw-stage[data-pos='full'][data-wdist='atas'] #w-cal { grid-column: 2; grid-row: 1; }
+    #lw-stage[data-pos='full'][data-wdist='atas'] #w-todoj { grid-column: 3; grid-row: 1; }
+    #lw-stage[data-pos='full'][data-wdist='atas'] #w-mur { grid-column: 4; grid-row: 1; }
+
+    /* 4. Full: Kiri */
+    #lw-stage[data-pos='full'][data-wdist='kiri'] { grid-template-columns: minmax(320px, 380px) 1fr; grid-template-rows: repeat(4, auto); align-content: space-between; }
+    #lw-stage[data-pos='full'][data-wdist='kiri'] #w-clock { grid-column: 1; grid-row: 1; }
+    #lw-stage[data-pos='full'][data-wdist='kiri'] #w-cal { grid-column: 1; grid-row: 2; }
+    #lw-stage[data-pos='full'][data-wdist='kiri'] #w-todoj { grid-column: 1; grid-row: 3; }
+    #lw-stage[data-pos='full'][data-wdist='kiri'] #w-mur { grid-column: 1; grid-row: 4; }
+
+    /* 5. Full: Kanan */
+    #lw-stage[data-pos='full'][data-wdist='kanan'] { grid-template-columns: 1fr minmax(320px, 380px); grid-template-rows: repeat(4, auto); align-content: space-between; }
+    #lw-stage[data-pos='full'][data-wdist='kanan'] #w-clock { grid-column: 2; grid-row: 1; }
+    #lw-stage[data-pos='full'][data-wdist='kanan'] #w-cal { grid-column: 2; grid-row: 2; }
+    #lw-stage[data-pos='full'][data-wdist='kanan'] #w-todoj { grid-column: 2; grid-row: 3; }
+    #lw-stage[data-pos='full'][data-wdist='kanan'] #w-mur { grid-column: 2; grid-row: 4; }
+
+    /* 6. Foto Kiri (35%, 40%, 50%) */
+    #lw-stage[data-pos='left'] { padding: 0 12px 0 0; gap: 10px; }
+    #lw-stage[data-pos='left'][data-split='35'] { grid-template-columns: minmax(0, 35%) minmax(0, 32.5%) minmax(0, 32.5%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='left'][data-split='40'] { grid-template-columns: minmax(0, 40%) minmax(0, 30%) minmax(0, 30%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='left'][data-split='50'] { grid-template-columns: minmax(0, 50%) minmax(0, 25%) minmax(0, 25%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='left'][data-split='35'] #lw-photo-slot, #lw-stage[data-pos='left'][data-split='40'] #lw-photo-slot, #lw-stage[data-pos='left'][data-split='50'] #lw-photo-slot { display: block; grid-column: 1; grid-row: 1 / span 2; height: 100%; }
+    #lw-stage[data-pos='left'][data-split='35'] #w-clock, #lw-stage[data-pos='left'][data-split='40'] #w-clock, #lw-stage[data-pos='left'][data-split='50'] #w-clock { grid-column: 2; grid-row: 1; margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='left'][data-split='35'] #w-mur, #lw-stage[data-pos='left'][data-split='40'] #w-mur, #lw-stage[data-pos='left'][data-split='50'] #w-mur { grid-column: 3; grid-row: 1; margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='left'][data-split='35'] #w-cal, #lw-stage[data-pos='left'][data-split='40'] #w-cal, #lw-stage[data-pos='left'][data-split='50'] #w-cal { grid-column: 2; grid-row: 2; margin-bottom: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='left'][data-split='35'] #w-todoj, #lw-stage[data-pos='left'][data-split='40'] #w-todoj, #lw-stage[data-pos='left'][data-split='50'] #w-todoj { grid-column: 3; grid-row: 2; margin-bottom: 12px; align-self: stretch; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) { grid-template-rows: auto auto 1fr; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) #lw-photo-slot { grid-row: 1 / span 3; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) #w-clock { grid-column: 2; grid-row: 1; margin-top: 12px; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) #w-mur { grid-column: 3; grid-row: 1; margin-top: 12px; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) #w-cal { grid-column: 2; grid-row: 2; margin-bottom: 0; }
+    #lw-stage[data-pos='left'][data-wdist='atas']:not([data-split='70']) #w-todoj { grid-column: 3; grid-row: 2; margin-bottom: 0; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) { grid-template-rows: 1fr auto auto; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) #lw-photo-slot { grid-row: 1 / span 3; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) #w-clock { grid-column: 2; grid-row: 2; margin-top: 0; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) #w-mur { grid-column: 3; grid-row: 2; margin-top: 0; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) #w-cal { grid-column: 2; grid-row: 3; margin-bottom: 12px; }
+    #lw-stage[data-pos='left'][data-wdist='bawah']:not([data-split='70']) #w-todoj { grid-column: 3; grid-row: 3; margin-bottom: 12px; }
+
+    /* 7. Foto Kiri 70% : Widget Kanan 30% */
+    #lw-stage[data-pos='left'][data-split='70'] { grid-template-columns: minmax(0, 70%) minmax(0, 30%); grid-template-rows: repeat(4, auto); align-content: space-between; gap: 8px; }
+    #lw-stage[data-pos='left'][data-split='70'] #lw-photo-slot { display: block; grid-column: 1; grid-row: 1 / span 4; height: 100%; }
+    #lw-stage[data-pos='left'][data-split='70'] #w-clock { grid-column: 2; grid-row: 1; margin-top: 12px; padding: 8px 11px; }
+    #lw-stage[data-pos='left'][data-split='70'] #w-cal { grid-column: 2; grid-row: 2; padding: 8px 11px; }
+    #lw-stage[data-pos='left'][data-split='70'] #w-todoj { grid-column: 2; grid-row: 3; }
+    #lw-stage[data-pos='left'][data-split='70'] #w-mur { grid-column: 2; grid-row: 4; margin-bottom: 12px; padding: 8px 11px; }
+
+    /* 8. Foto Kanan (35%, 40%, 50%) */
+    #lw-stage[data-pos='right'] { padding: 0 0 0 12px; gap: 10px; }
+    #lw-stage[data-pos='right'][data-split='35'] { grid-template-columns: minmax(0, 32.5%) minmax(0, 32.5%) minmax(0, 35%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='right'][data-split='40'] { grid-template-columns: minmax(0, 30%) minmax(0, 30%) minmax(0, 40%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='right'][data-split='50'] { grid-template-columns: minmax(0, 25%) minmax(0, 25%) minmax(0, 50%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='right'][data-split='35'] #lw-photo-slot, #lw-stage[data-pos='right'][data-split='40'] #lw-photo-slot, #lw-stage[data-pos='right'][data-split='50'] #lw-photo-slot { display: block; grid-column: 3; grid-row: 1 / span 2; height: 100%; }
+    #lw-stage[data-pos='right'][data-split='35'] #w-clock, #lw-stage[data-pos='right'][data-split='40'] #w-clock, #lw-stage[data-pos='right'][data-split='50'] #w-clock { grid-column: 1; grid-row: 1; margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='right'][data-split='35'] #w-mur, #lw-stage[data-pos='right'][data-split='40'] #w-mur, #lw-stage[data-pos='right'][data-split='50'] #w-mur { grid-column: 2; grid-row: 1; margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='right'][data-split='35'] #w-cal, #lw-stage[data-pos='right'][data-split='40'] #w-cal, #lw-stage[data-pos='right'][data-split='50'] #w-cal { grid-column: 1; grid-row: 2; margin-bottom: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='right'][data-split='35'] #w-todoj, #lw-stage[data-pos='right'][data-split='40'] #w-todoj, #lw-stage[data-pos='right'][data-split='50'] #w-todoj { grid-column: 2; grid-row: 2; margin-bottom: 12px; align-self: stretch; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) { grid-template-rows: auto auto 1fr; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) #lw-photo-slot { grid-row: 1 / span 3; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) #w-clock { grid-column: 1; grid-row: 1; margin-top: 12px; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) #w-mur { grid-column: 2; grid-row: 1; margin-top: 12px; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) #w-cal { grid-column: 1; grid-row: 2; margin-bottom: 0; }
+    #lw-stage[data-pos='right'][data-wdist='atas']:not([data-split='70']) #w-todoj { grid-column: 2; grid-row: 2; margin-bottom: 0; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) { grid-template-rows: 1fr auto auto; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) #lw-photo-slot { grid-row: 1 / span 3; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) #w-clock { grid-column: 1; grid-row: 2; margin-top: 0; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) #w-mur { grid-column: 2; grid-row: 2; margin-top: 0; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) #w-cal { grid-column: 1; grid-row: 3; margin-bottom: 12px; }
+    #lw-stage[data-pos='right'][data-wdist='bawah']:not([data-split='70']) #w-todoj { grid-column: 2; grid-row: 3; margin-bottom: 12px; }
+
+    /* 9. Foto Kanan 70% : Widget Kiri 30% */
+    #lw-stage[data-pos='right'][data-split='70'] { grid-template-columns: minmax(0, 30%) minmax(0, 70%); grid-template-rows: repeat(4, auto); align-content: space-between; gap: 8px; }
+    #lw-stage[data-pos='right'][data-split='70'] #w-clock { grid-column: 1; grid-row: 1; margin-top: 12px; padding: 8px 11px; }
+    #lw-stage[data-pos='right'][data-split='70'] #w-cal { grid-column: 1; grid-row: 2; padding: 8px 11px; }
+    #lw-stage[data-pos='right'][data-split='70'] #w-todoj { grid-column: 1; grid-row: 3; }
+    #lw-stage[data-pos='right'][data-split='70'] #w-mur { grid-column: 1; grid-row: 4; margin-bottom: 12px; padding: 8px 11px; }
+    #lw-stage[data-pos='right'][data-split='70'] #lw-photo-slot { display: block; grid-column: 2; grid-row: 1 / span 4; height: 100%; }
+
+    /* 10. Foto Tengah (35%, 40%, 50%, 70%) */
+    #lw-stage[data-pos='center'] { padding: 0 12px; gap: 10px; }
+    #lw-stage[data-pos='center'][data-split='35'] { grid-template-columns: minmax(0, 32.5%) minmax(0, 35%) minmax(0, 32.5%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='center'][data-split='40'] { grid-template-columns: minmax(0, 30%) minmax(0, 40%) minmax(0, 30%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='center'][data-split='50'] { grid-template-columns: minmax(0, 25%) minmax(0, 50%) minmax(0, 25%); grid-template-rows: 1fr 1fr; }
+    #lw-stage[data-pos='center'][data-split='70'] { grid-template-columns: minmax(0, 15%) minmax(0, 70%) minmax(0, 15%); grid-template-rows: 1fr 1fr; gap: 8px; }
+    #lw-stage[data-pos='center'] #w-clock { grid-column: 1; grid-row: 1; margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='center'] #w-cal { grid-column: 1; grid-row: 2; margin-bottom: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+    #lw-stage[data-pos='center'] #lw-photo-slot { display: block; grid-column: 2; grid-row: 1 / span 2; height: 100%; }
+    #lw-stage[data-pos='center'] #w-todoj { grid-column: 3; grid-row: 1; margin-top: 12px; align-self: stretch; }
+    #lw-stage[data-pos='center'] #w-mur { grid-column: 3; grid-row: 2; margin-bottom: 12px; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+
+    /* Tipografi & Elemen Internal Widget */
+    .clock-time { font-family: 'Consolas', monospace; font-size: 2rem; font-weight: 800; line-height: 1; color: #fff; }
+    .clock-sec { font-family: 'Consolas', monospace; font-size: 0.85rem; color: #6ee7b7; font-weight: 700; margin-left: 2px; }
+    .temp-pill { font-family: 'Consolas', monospace; font-size: 11px; font-weight: 800; color: #fcd34d; background: rgba(255,255,255,0.12); padding: 2px 7px; border-radius: 99px; }
+    .mini-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 6px; padding: 2px 6px; font-size: 10px; font-weight: 600; cursor: pointer; }
+    .mini-btn:hover { background: rgba(255,255,255,0.2); }
+    .btn-emerald { background: #10b981; color: #022c22; border: none; border-radius: 7px; padding: 4px 9px; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .btn-emerald:hover { background: #34d399; }
+    .cal-mode-wrap { display: inline-flex; background: rgba(2,6,23,0.85); padding: 2px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12); }
+    .cal-mode-btn { background: transparent; border: none; color: #cbd5e1; font-size: 9px; font-weight: 600; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
+    .cal-mode-btn.active { background: #10b981; color: #022c22; font-weight: 800; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+    .cal-wd { font-size: 9px; font-weight: 700; color: #cbd5e1; }
+    .cal-cell { padding: 3px 1px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+    .cal-today { background: #34d399 !important; color: #022c22 !important; font-weight: 800; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.85); }
+    .cal-holiday { background: rgba(244, 63, 94, 0.25); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.45); }
+    .cal-sunday { color: #fda4af; }
+    .cal-hsub { font-size: 8px; color: #6ee7b7; line-height: 1; margin-top: 2px; }
+    .cal-today .cal-hsub { color: #022c22; font-weight: 800; }
+    .todo-input { flex: 1; min-width: 0; background: rgba(2,6,23,0.85); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 5px 8px; color: #fff; font-size: 11px; outline: none; }
+    .todo-input:focus { border-color: #34d399; }
+    .todo-list { list-style: none; max-height: 84px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .todo-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(2,6,23,0.68); border: 1px solid rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; font-size: 11px; }
+    .journal-btn { width: 82px; flex-shrink: 0; background: linear-gradient(145deg, rgba(245,158,11,0.32), rgba(15,23,42,0.88), rgba(6,78,59,0.75)); border: 1px solid rgba(251,191,36,0.45); border-radius: 16px; padding: 8px; color: #fef3c7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; box-shadow: 0 12px 30px rgba(0,0,0,0.4); position: relative; z-index: 20; }
+    .eq-box { width: 24px; height: 24px; border-radius: 7px; background: rgba(16,185,129,0.2); border: 1px solid rgba(52,211,153,0.35); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 4px; flex-shrink: 0; }
+    .eq-bar { width: 3px; border-radius: 99px; background: #34d399; height: 30%; }
+    .eq-bar.amber { background: #fcd34d; height: 65%; }
+    @keyframes eqPulse { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+    .eq-active { animation: eqPulse 0.8s ease-in-out infinite; }
+    .surah-select { flex: 1; min-width: 0; background: rgba(2,6,23,0.88); color: #f8fafc; border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 4px 7px; font-size: 10px; outline: none; }
+
+    /* Pop-up Flipbook Buku Jurnal 3D */
+    .flipbook-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 20px; pointer-events: auto; }
+    .flipbook-overlay.open { display: flex; }
+    @keyframes unfoldBook { 0% { opacity: 0; transform: perspective(1800px) rotateY(-80deg) scale(0.75); transform-origin: left center; } 100% { opacity: 1; transform: perspective(1800px) rotateY(0deg) scale(1); transform-origin: left center; } }
+    .flipbook-box { width: 100%; max-width: 780px; background: linear-gradient(to bottom, rgba(69,26,3,0.96), rgba(15,23,42,0.98)); border: 2px solid rgba(251,191,36,0.55); border-radius: 20px; padding: 18px; box-shadow: 0 25px 60px rgba(0,0,0,0.85); }
+    .flipbook-box.anim-open { animation: unfoldBook 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .book-cover-frame { padding: 8px; border-radius: 14px; background: linear-gradient(to right, #78350f, #92400e, #78350f); margin: 10px 0; }
+    .book-spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; overflow: hidden; background: #fdf8ee; color: #1e293b; min-height: 265px; }
+    .spine-shadow { position: absolute; top: 0; bottom: 0; left: 50%; width: 34px; transform: translateX(-50%); background: linear-gradient(to right, transparent, rgba(28,10,0,0.38), transparent); pointer-events: none; z-index: 5; }
+    .turning-sheet { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(to right, #f7eedc, #fdf8ee); border: 1px solid rgba(120,53,15,0.3); pointer-events: none; z-index: 15; display: none; }
+    @keyframes sheetNext { 0% { right: 0; transform-origin: left center; transform: rotateY(0deg); opacity: 0.95; } 100% { right: 0; transform-origin: left center; transform: rotateY(-180deg); opacity: 0; } }
+    @keyframes sheetPrev { 0% { left: 0; transform-origin: right center; transform: rotateY(0deg); opacity: 0.95; } 100% { left: 0; transform-origin: right center; transform: rotateY(180deg); opacity: 0; } }
+    .sheet-anim-next { display: block; animation: sheetNext 0.58s ease forwards; }
+    .sheet-anim-prev { display: block; animation: sheetPrev 0.58s ease forwards; }
+    .book-page { padding: 14px 16px; display: flex; flex-direction: column; cursor: text; }
+    .book-page:first-of-type { background: linear-gradient(to right, #f3e7d0, #fdf8ee); }
+    .page-active-ring { box-shadow: inset 0 0 0 2.5px #10b981; }
+    .active-pill { font-size: 9px; padding: 1px 6px; border-radius: 99px; background: #059669; color: #fff; font-weight: 700; margin-left: 5px; }
+    .book-page-header { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #92400e; margin-bottom: 6px; border-bottom: 1px solid rgba(120,53,15,0.18); padding-bottom: 4px; }
+    .book-textarea { width: 100%; flex: 1; border: none; background: transparent; resize: none; outline: none; font-size: 13px; color: #1e293b; line-height: 25px; background-image: linear-gradient(to bottom, transparent 24px, rgba(148,163,184,0.3) 25px); background-size: 100% 25px; }
+    .btn-close-book { background: #e11d48; color: #fff; border: none; border-radius: 9px; padding: 6px 12px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="lw-bg-blur"></div>
+  <div id="lw-bg-full"></div>
+  <div id="lw-bg-dim"></div>
+  <canvas id="particle-canvas"></canvas>
+
+  <div id="lw-stage" data-pos="full" data-split="40" data-wdist="merata">
+    <div id="lw-photo-slot" class="photo-slot">
+      <img src="./wallpaper-bg.jpg" alt="Foto Wallpaper Desktop" />
+    </div>
+
+    <!-- 1. Jam Digital & Cuaca -->
+    <div id="w-clock" class="glass-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span id="lw-greeting" style="color:#6ee7b7;font-size:11px;font-weight:600;">Assalamu'alaikum</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <span id="lw-city" style="font-size:11px;font-weight:700;">Takengon</span>
+          <span id="lw-temp" class="temp-pill">20°C</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:4px 0;">
+        <div style="display:flex;align-items:baseline;">
+          <span id="lw-hm" class="clock-time">00:00</span>
+          <span id="lw-sec" class="clock-sec">:00</span>
+          <span id="lw-ampm" style="display:none;font-size:10px;color:#fcd34d;font-weight:700;margin-left:4px;">PM</span>
+        </div>
+        <div style="text-align:right;">
+          <div id="lw-weather-desc" style="font-size:10px;color:#e2e8f0;">Hujan Ringan • 96%</div>
+          <div style="margin-top:3px;display:flex;gap:3px;justify-content:flex-end;">
+            <button type="button" class="mini-btn" onclick="cycleDesktopLayout()">Split</button>
+            <button type="button" class="mini-btn" onclick="cyclePhotoPos()">Foto</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:5px;border-top:1px solid rgba(255,255,255,0.1);font-size:10px;gap:6px;">
+        <span id="lw-greg" style="font-weight:600;">-</span>
+        <span id="lw-hijri" style="font-weight:500;color:#6ee7b7;">-</span>
+      </div>
+    </div>
+
+    <!-- 2. Kalender Bulanan Lengkap -->
+    <div id="w-cal" class="glass-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;">
+        <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+          <button type="button" class="mini-btn" onclick="shiftMonth(-1)">❮</button>
+          <button type="button" class="mini-btn" style="color:#fcd34d;font-weight:700;" onclick="resetCurrentMonth()"><span id="lw-cal-title">-</span></button>
+          <button type="button" class="mini-btn" onclick="shiftMonth(1)">❯</button>
+        </div>
+        <div class="cal-mode-wrap">
+          <button type="button" class="cal-mode-btn" data-cm="masehi" onclick="setCalMode('masehi')">Masehi</button>
+          <button type="button" class="cal-mode-btn" data-cm="hijriah" onclick="setCalMode('hijriah')">Hijriah</button>
+          <button type="button" class="cal-mode-btn active" data-cm="dual" onclick="setCalMode('dual')">2 Mode</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#6ee7b7;margin-bottom:3px;">
+        <span id="lw-cal-sub">-</span>
+        <span style="color:#fda4af;font-weight:600;">● Libur</span>
+      </div>
+      <div class="cal-grid" id="lw-cal-weekdays" style="margin-bottom:2px;"></div>
+      <div class="cal-grid" id="lw-cal-grid"></div>
+      <div id="lw-cal-holiday-bar" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);font-size:9px;color:#fecdd3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+    </div>
+
+    <!-- 3. To-Do List + Ikon Buku Jurnal Flipbook 3D -->
+    <div id="w-todoj" style="display:flex;gap:8px;align-items:stretch;pointer-events:auto;height:fit-content;position:relative;z-index:20;">
+      <div class="glass-card" style="flex:1;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <span style="font-size:11px;font-weight:700;display:flex;align-items:center;gap:5px;">
+            <span style="width:6px;height:6px;border-radius:99px;background:#34d399;display:inline-block;"></span>To-Do List
+          </span>
+          <span id="lw-todo-count" style="font-size:9px;color:#6ee7b7;background:rgba(16,185,129,0.2);padding:1px 6px;border-radius:99px;font-family:monospace;">0/0</span>
+        </div>
+        <form id="lw-todo-form" style="display:flex;gap:4px;">
+          <input id="lw-todo-input" class="todo-input" type="text" tabindex="0" placeholder="Ketik tugas lalu Enter..." />
+          <button id="lw-todo-paste" class="mini-btn" type="button" title="Tempel dari Clipboard">📋</button>
+          <button id="lw-todo-btn" class="btn-emerald" type="submit">+</button>
+        </form>
+        <ul id="lw-todo-list" class="todo-list"></ul>
+      </div>
+      <button type="button" class="journal-btn" onclick="openLwBook()" title="Klik untuk membuka Buku Jurnal Flipbook 3D">
+        <div style="width:36px;height:40px;border-radius:3px 8px 8px 3px;background:linear-gradient(135deg,#f59e0b,#b45309);border-left:4px solid #451a03;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,0.4);">📖</div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;font-weight:800;color:#fde68a;line-height:1.1;">Jurnal</div>
+          <div style="font-size:8px;color:#cbd5e1;">Flipbook</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- 4. Pemutar Murattal 114 Surah -->
+    <div id="w-mur" class="glass-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <div class="eq-box"><span class="eq-bar" id="eq1"></span><span class="eq-bar amber" id="eq2" style="animation-delay:0.2s;"></span><span class="eq-bar" id="eq3" style="animation-delay:0.4s;"></span></div>
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span id="lw-surah-name" style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">1. QS. Al-Fatihah</span>
+              <span id="lw-surah-arabic" style="font-size:12px;color:#fcd34d;flex-shrink:0;">سورة الفاتحة</span>
+            </div>
+            <div style="font-size:9px;color:#6ee7b7;">114 Surah • Non-Stop</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button id="lw-m-prev" class="mini-btn" type="button">⏮</button>
+          <button id="lw-m-play" class="btn-emerald" type="button">▶ Putar</button>
+          <button id="lw-m-next" class="mini-btn" type="button">⏭</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <select id="lw-surah-select" class="surah-select"></select>
+        <input id="lw-m-vol" type="range" min="0" max="1" step="0.05" value="0.85" style="width:48px;accent-color:#fbbf24;" />
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="lw-cur-time" style="font-family:monospace;font-size:9px;color:#cbd5e1;width:30px;">00:00</span>
+        <input id="lw-seek-bar" type="range" min="0" max="100" value="0" style="flex:1;height:4px;accent-color:#34d399;cursor:pointer;" />
+        <span id="lw-dur-time" style="font-family:monospace;font-size:9px;color:#cbd5e1;width:30px;text-align:right;">00:00</span>
+      </div>
+      <div id="lw-credit-footer" style="font-size:9px;color:#6ee7b7;text-align:right;"></div>
+      <audio id="lw-audio" preload="none"></audio>
+    </div>
+  </div>
+
+  <!-- Pop-up Buku Jurnal Flipbook 3D -->
+  <div id="lw-flipbook-modal" class="flipbook-overlay">
+    <div id="lw-flipbook-box" class="flipbook-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:14px;font-weight:800;color:#fef3c7;">📖 Buku Jurnal Digital Interaktif (Flipbook 3D)</div>
+          <div style="font-size:10px;color:#6ee7b7;">Ketik langsung pakai keyboard komputer • Tersimpan permanen di PC</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="lw-book-badge" style="font-size:11px;font-family:monospace;background:rgba(245,158,11,0.2);padding:4px 10px;border-radius:99px;color:#fde68a;">Lembar 1 (Hal. 1 - 2)</span>
+          <button id="lw-book-paste" type="button" class="mini-btn" style="padding:6px 10px;font-size:11px;">📋 Tempel</button>
+          <button type="button" class="btn-close-book" onclick="closeLwBook()">✕ Tutup Jurnal</button>
+        </div>
+      </div>
+      <div class="book-cover-frame">
+        <div class="book-spread">
+          <div class="spine-shadow"></div>
+          <div id="lw-turning-sheet" class="turning-sheet"></div>
+          <div id="lw-page-box-left" class="book-page page-active-ring" onclick="document.getElementById('lw-txt-left').focus();setActiveBookPage('lw-txt-left');">
+            <div class="book-page-header"><span>Catatan Harian <span id="lw-badge-left" class="active-pill">✍️ Aktif</span></span><span id="lw-p-left">Hal. 1</span></div>
+            <textarea id="lw-txt-left" class="book-textarea" tabindex="0" placeholder="Klik di sini lalu ketik catatan harian pakai keyboard komputer..." onfocus="setActiveBookPage('lw-txt-left');" onclick="setActiveBookPage('lw-txt-left');"></textarea>
+          </div>
+          <div id="lw-page-box-right" class="book-page" onclick="document.getElementById('lw-txt-right').focus();setActiveBookPage('lw-txt-right');">
+            <div class="book-page-header"><span>Target &amp; Syukur <span id="lw-badge-right" class="active-pill" style="display:none;">✍️ Aktif</span></span><span id="lw-p-right">Hal. 2</span></div>
+            <textarea id="lw-txt-right" class="book-textarea" tabindex="0" placeholder="Klik halaman kanan lalu ketik langsung pakai keyboard komputer..." onfocus="setActiveBookPage('lw-txt-right');" onclick="setActiveBookPage('lw-txt-right');"></textarea>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button id="lw-prev-page" class="mini-btn" style="padding:6px 12px;font-size:11px;" type="button">❮ Balik ke Sebelumnya</button>
+        <span id="lw-kb-status" style="font-size:10px;color:#fde68a;">Di Lively Wallpaper: <b>Settings → Wallpaper → Wallpaper Input → Mouse + Keyboard</b></span>
+        <button id="lw-next-page" class="btn-emerald" style="padding:6px 12px;font-size:11px;" type="button">Balik Halaman Berikutnya ❯</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function standaloneLivelyRuntime(INIT_CFG, SURAH_DATA, FIXED_HOL, YEAR_HOL, HIJRI_HOL) {
+      // 1. Penyimpanan Permanen Ganda (IndexedDB + localStorage) untuk Lively Wallpaper
+      var memStore = {};
+      var idbHandle = null;
+
+      try {
+        var req = window.indexedDB.open("LivelyIslamicWallpaperDB", 1);
+        req.onupgradeneeded = function (ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+        };
+        req.onsuccess = function (ev) {
+          idbHandle = ev.target.result;
+          try {
+            var tx = idbHandle.transaction("kv", "readonly");
+            var st = tx.objectStore("kv");
+            var g1 = st.get("lively_desktop_todos_v2");
+            g1.onsuccess = function () {
+              if (g1.result) {
+                try { todos = JSON.parse(g1.result); renderTodos(); } catch (e) {}
+              }
+            };
+            var g2 = st.get("lively_desktop_journal_v2");
+            g2.onsuccess = function () {
+              if (g2.result) {
+                try { pages = JSON.parse(g2.result); renderBook(); } catch (e) {}
+              }
+            };
+          } catch (e) {}
+        };
+      } catch (e) {}
+
+      function getSaved(k) {
+        try {
+          var v = localStorage.getItem(k);
+          if (v !== null) return v;
+        } catch (e) {}
+        return memStore[k] || null;
+      }
+
+      function setSaved(k, v) {
+        memStore[k] = v;
+        try { localStorage.setItem(k, v); } catch (e) {}
+        if (idbHandle) {
+          try {
+            var tx = idbHandle.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(v, k);
+          } catch (e) {}
+        }
+      }
+
+      // 2. State Konfigurasi Wallpaper
+      var lwState = {
+        photoPosition: INIT_CFG.photoPosition,
+        photoSplit: INIT_CFG.photoSplit || "40",
+        widgetDist: INIT_CFG.widgetDist || "merata",
+        clockFormat: INIT_CFG.clockFormat,
+        city: INIT_CFG.city,
+        particlesEnabled: INIT_CFG.particlesEnabled,
+        defaultSurahIndex: INIT_CFG.defaultSurahIndex
+      };
+
+      // Proteksi kredit footer
+      try {
+        var fEl = document.getElementById("lw-credit-footer");
+        if (fEl) fEl.textContent = atob("ZGlyYW5jYW5nIG9sZWg6IA==") + atob(INIT_CFG.authorB64);
+      } catch (e) {}
+
+      // 3. Mesin Tata Letak Persentase Presisi (100% Identik dengan Preview)
+      function applyComposition() {
+        var stage = document.getElementById("lw-stage");
+        var bgFull = document.getElementById("lw-bg-full");
+        var bgBlur = document.getElementById("lw-bg-blur");
+        if (!stage) return;
+
+        stage.setAttribute("data-pos", lwState.photoPosition);
+        stage.setAttribute("data-split", lwState.photoSplit);
+        stage.setAttribute("data-wdist", lwState.widgetDist);
+
+        if (lwState.photoPosition === "full") {
+          bgFull.style.opacity = "1";
+          bgBlur.style.opacity = "0";
+        } else {
+          bgFull.style.opacity = "0";
+          bgBlur.style.opacity = "0.55";
+        }
+      }
+
+      window.cyclePhotoPos = function () {
+        var order = [
+          { pos: "full", split: "40", dist: "merata" },
+          { pos: "left", split: "40", dist: "merata" },
+          { pos: "left", split: "50", dist: "merata" },
+          { pos: "left", split: "70", dist: "kanan" },
+          { pos: "center", split: "40", dist: "kiri-kanan" },
+          { pos: "center", split: "50", dist: "kiri-kanan" },
+          { pos: "right", split: "40", dist: "merata" },
+          { pos: "right", split: "50", dist: "merata" },
+          { pos: "right", split: "70", dist: "kiri" }
+        ];
+        var curIdx = 0;
+        for (var i = 0; i < order.length; i++) {
+          if (order[i].pos === lwState.photoPosition && order[i].split === lwState.photoSplit) { curIdx = i; break; }
+        }
+        var nxt = order[(curIdx + 1) % order.length];
+        lwState.photoPosition = nxt.pos;
+        lwState.photoSplit = nxt.split;
+        lwState.widgetDist = nxt.dist;
+        applyComposition();
+      };
+
+      window.cycleDesktopLayout = function () {
+        if (lwState.photoPosition === "full") {
+          var modes = ["merata", "bawah", "atas", "kiri", "kanan"];
+          lwState.widgetDist = modes[(modes.indexOf(lwState.widgetDist) + 1) % modes.length];
+        } else {
+          var splits = ["35", "40", "50", "70"];
+          var nextSplit = splits[(splits.indexOf(lwState.photoSplit) + 1) % splits.length];
+          lwState.photoSplit = nextSplit;
+          if (lwState.photoPosition === "center") lwState.widgetDist = "kiri-kanan";
+          else if (nextSplit === "70") lwState.widgetDist = lwState.photoPosition === "left" ? "kanan" : "kiri";
+          else lwState.widgetDist = "merata";
+        }
+        applyComposition();
+      };
+
+      window.livelyPropertyListener = function (name, val) {
+        if (name === "photoPos") {
+          var pMap = ["full", "left", "center", "right"];
+          lwState.photoPosition = pMap[val] || "full";
+          applyComposition();
+        } else if (name === "photoSplit") {
+          var sMap = ["35", "40", "50", "70"];
+          lwState.photoSplit = sMap[val] || "40";
+          applyComposition();
+        } else if (name === "widgetDist") {
+          var dMap = ["merata", "atas", "bawah", "kiri", "kanan", "kiri-kanan"];
+          lwState.widgetDist = dMap[val] || "merata";
+          applyComposition();
+        } else if (name === "dimOpacity") {
+          document.getElementById("lw-bg-dim").style.backgroundColor = "rgba(2, 6, 23, " + (val / 100).toFixed(2) + ")";
+        } else if (name === "cityName" && val) {
+          lwState.city = val;
+          fetchWeather(val);
+        }
+      };
+
+      // 4. Jam Digital & Tanggal Hijriah
+      var HIJRI_DAYS = ["Ahad", "Isnain", "Tsulasa", "Arbi'a", "Khamis", "Jumu'ah", "Sabt"];
+      function updateClock() {
+        var now = new Date();
+        var h = now.getHours();
+        var m = String(now.getMinutes()).padStart(2, "0");
+        var s = String(now.getSeconds()).padStart(2, "0");
+
+        var greet = "Assalamu'alaikum • Selamat Malam";
+        if (h >= 4 && h < 11) greet = "Assalamu'alaikum • Selamat Pagi";
+        else if (h >= 11 && h < 15) greet = "Assalamu'alaikum • Selamat Siang";
+        else if (h >= 15 && h < 18) greet = "Assalamu'alaikum • Selamat Sore";
+        document.getElementById("lw-greeting").textContent = greet;
+
+        var ampm = document.getElementById("lw-ampm");
+        if (lwState.clockFormat === "12") {
+          ampm.textContent = h >= 12 ? "PM" : "AM";
+          ampm.style.display = "inline";
+          h = h % 12 || 12;
+        } else {
+          ampm.style.display = "none";
+        }
+        document.getElementById("lw-hm").textContent = String(h).padStart(2, "0") + ":" + m;
+        document.getElementById("lw-sec").textContent = ":" + s;
+
+        try {
+          document.getElementById("lw-greg").textContent = new Intl.DateTimeFormat("id-ID", {
+            weekday: "long", day: "numeric", month: "short", year: "numeric"
+          }).format(now);
+        } catch (e) {}
+
+        try {
+          var hText = new Intl.DateTimeFormat("id-ID-u-ca-islamic-umalqura", {
+            day: "numeric", month: "long", year: "numeric"
+          }).format(now);
+          document.getElementById("lw-hijri").textContent = HIJRI_DAYS[now.getDay()] + ", " + hText;
+        } catch (e) {}
+      }
+
+      function fetchWeather(city) {
+        fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=id&format=json")
+          .then(function (r) { return r.json(); })
+          .then(function (g) {
+            if (!g.results || !g.results[0]) return;
+            var loc = g.results[0];
+            document.getElementById("lw-city").textContent = loc.name;
+            return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + loc.latitude + "&longitude=" + loc.longitude + "&current=temperature_2m,relative_humidity_2m,weather_code");
+          })
+          .then(function (r) { return r ? r.json() : null; })
+          .then(function (w) {
+            if (!w || !w.current) return;
+            var code = w.current.weather_code;
+            var cond = "Cerah Berawan";
+            if (code === 0) cond = "Cerah";
+            else if (code >= 51 && code <= 67) cond = "Hujan Ringan";
+            else if (code >= 80) cond = "Hujan Lebat";
+            document.getElementById("lw-temp").textContent = Math.round(w.current.temperature_2m) + "°C";
+            document.getElementById("lw-weather-desc").textContent = cond + " • " + w.current.relative_humidity_2m + "%";
+          })
+          .catch(function () {});
+      }
+
+      // 5. Kalender Bulanan Lengkap (Masehi, Hijriah, Libur Nasional)
+      var calState = { year: new Date().getFullYear(), month: new Date().getMonth(), mode: "dual" };
+
+      function getHijriInfo(dObj) {
+        try {
+          var p1 = new Intl.DateTimeFormat("id-ID-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).formatToParts(dObj);
+          var p2 = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "numeric" }).formatToParts(dObj);
+          var find = function (arr, t) { for (var i = 0; i < arr.length; i++) if (arr[i].type === t) return arr[i].value; return ""; };
+          return {
+            day: find(p1, "day"),
+            month: find(p1, "month"),
+            year: find(p1, "year"),
+            dayNum: parseInt(find(p2, "day") || "0", 10),
+            monthNum: parseInt(find(p2, "month") || "0", 10)
+          };
+        } catch (e) {
+          return { day: "", month: "", year: "", dayNum: 0, monthNum: 0 };
+        }
+      }
+
+      function getHoliday(dObj, hInfo) {
+        var y = dObj.getFullYear();
+        var m = String(dObj.getMonth() + 1).padStart(2, "0");
+        var d = String(dObj.getDate()).padStart(2, "0");
+        var ymd = y + "-" + m + "-" + d;
+        var md = m + "-" + d;
+        if (FIXED_HOL[md]) return FIXED_HOL[md];
+        if (YEAR_HOL[ymd]) return YEAR_HOL[ymd];
+        if (hInfo && hInfo.monthNum && hInfo.dayNum) {
+          var hk = hInfo.monthNum + "-" + hInfo.dayNum;
+          if (HIJRI_HOL[hk]) return HIJRI_HOL[hk];
+        }
+        return null;
+      }
+
+      function renderCalendar() {
+        var y = calState.year, m = calState.month, mode = calState.mode;
+        var now = new Date();
+        var isCur = now.getFullYear() === y && now.getMonth() === m;
+        var today = now.getDate();
+
+        var first = new Date(y, m, 1);
+        var last = new Date(y, m + 1, 0);
+        var startWd = first.getDay();
+        var total = last.getDate();
+
+        var wdEl = document.getElementById("lw-cal-weekdays");
+        if (mode === "hijriah") {
+          wdEl.innerHTML = "<div class='cal-wd' style='color:#fda4af;'>Ahad</div><div class='cal-wd'>Isnain</div><div class='cal-wd'>Tsulasa</div><div class='cal-wd'>Arbi'a</div><div class='cal-wd'>Khamis</div><div class='cal-wd' style='color:#6ee7b7;'>Jumu'ah</div><div class='cal-wd'>Sabt</div>";
+        } else if (mode === "dual") {
+          wdEl.innerHTML = "<div class='cal-wd' style='color:#fda4af;'>Min/Ahd</div><div class='cal-wd'>Sen/Isn</div><div class='cal-wd'>Sel/Tsu</div><div class='cal-wd'>Rab/Arb</div><div class='cal-wd'>Kam/Kha</div><div class='cal-wd' style='color:#6ee7b7;'>Jum/Jum</div><div class='cal-wd'>Sab/Sab</div>";
+        } else {
+          wdEl.innerHTML = "<div class='cal-wd' style='color:#fda4af;'>Min</div><div class='cal-wd'>Sen</div><div class='cal-wd'>Sel</div><div class='cal-wd'>Rab</div><div class='cal-wd'>Kam</div><div class='cal-wd' style='color:#6ee7b7;'>Jum</div><div class='cal-wd'>Sab</div>";
+        }
+
+        var gTitle = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(first);
+        var hS = getHijriInfo(first), hE = getHijriInfo(last);
+        var hRange = hS.month === hE.month ? hS.month + " " + hS.year + " H" : hS.month + " – " + hE.month + " " + hE.year + " H";
+
+        document.getElementById("lw-cal-title").textContent = mode === "hijriah" ? hRange : gTitle;
+        document.getElementById("lw-cal-sub").textContent = mode === "hijriah" ? "Masehi: " + gTitle : hRange;
+
+        var grid = document.getElementById("lw-cal-grid");
+        grid.innerHTML = "";
+        var hols = [];
+
+        for (var i = 0; i < startWd; i++) grid.innerHTML += "<div></div>";
+        for (var d = 1; d <= total; d++) {
+          var dt = new Date(y, m, d);
+          var isToday = isCur && d === today;
+          var isSun = dt.getDay() === 0;
+          var hi = getHijriInfo(dt);
+          var hol = getHoliday(dt, hi);
+
+          if (hol) hols.push((mode === "hijriah" ? hi.day + " " + hi.month : d) + ": " + hol);
+
+          var cls = "cal-cell";
+          if (isToday) cls += " cal-today";
+          else if (hol) cls += " cal-holiday";
+          else if (isSun) cls += " cal-sunday";
+
+          var inner = mode === "masehi"
+            ? "<span>" + d + "</span>"
+            : mode === "hijriah"
+              ? "<span>" + (hi.day || d) + "</span>"
+              : "<span>" + d + "</span><span class='cal-hsub'>" + hi.day + "</span>";
+          grid.innerHTML += "<div class='" + cls + "' title='" + (hol || "") + "'>" + inner + "</div>";
+        }
+
+        var bar = document.getElementById("lw-cal-holiday-bar");
+        bar.innerHTML = hols.length
+          ? "<span style='color:#fda4af;font-weight:700;'>● Libur Nasional:</span> " + hols.join(" • ")
+          : "<span style='color:#94a3b8;'>Tidak ada tanggal merah nasional bulan ini</span>";
+
+        var modeBtns = document.querySelectorAll(".cal-mode-btn");
+        for (var b = 0; b < modeBtns.length; b++) {
+          modeBtns[b].classList.toggle("active", modeBtns[b].getAttribute("data-cm") === mode);
+        }
+      }
+
+      window.shiftMonth = function (delta) {
+        calState.month += delta;
+        if (calState.month < 0) { calState.month = 11; calState.year--; }
+        if (calState.month > 11) { calState.month = 0; calState.year++; }
+        renderCalendar();
+      };
+      window.resetCurrentMonth = function () {
+        var n = new Date();
+        calState.year = n.getFullYear();
+        calState.month = n.getMonth();
+        renderCalendar();
+      };
+      window.setCalMode = function (m) {
+        calState.mode = m;
+        renderCalendar();
+      };
+
+      // 6. To-Do List Permanen
+      var todos = [
+        { id: 1, text: "Tilawah & Muraja'ah pagi hari", done: true },
+        { id: 2, text: "Selesaikan target kerja hari ini", done: false }
+      ];
+      try {
+        var savedT = getSaved("lively_desktop_todos_v2");
+        if (savedT) todos = JSON.parse(savedT);
+      } catch (e) {}
+
+      function saveTodos() { setSaved("lively_desktop_todos_v2", JSON.stringify(todos)); }
+
+      function renderTodos() {
+        var ul = document.getElementById("lw-todo-list");
+        var cnt = document.getElementById("lw-todo-count");
+        if (!ul) return;
+        ul.innerHTML = "";
+        var done = 0;
+        for (var i = 0; i < todos.length; i++) if (todos[i].done) done++;
+        if (cnt) cnt.textContent = done + "/" + todos.length;
+
+        todos.forEach(function (item, idx) {
+          var li = document.createElement("li");
+          li.className = "todo-item";
+
+          var lbl = document.createElement("label");
+          lbl.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0;";
+
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = !!item.done;
+          cb.style.accentColor = "#34d399";
+          cb.addEventListener("change", function () {
+            todos[idx].done = !todos[idx].done;
+            saveTodos();
+            renderTodos();
+          });
+
+          var sp = document.createElement("span");
+          sp.textContent = item.text;
+          sp.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (item.done ? "text-decoration:line-through;color:#94a3b8;" : "");
+
+          lbl.appendChild(cb);
+          lbl.appendChild(sp);
+
+          var del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "✕";
+          del.style.cssText = "background:transparent;border:none;color:#fb7185;font-weight:700;cursor:pointer;padding:0 3px;";
+          del.addEventListener("click", function () {
+            todos.splice(idx, 1);
+            saveTodos();
+            renderTodos();
+          });
+
+          li.appendChild(lbl);
+          li.appendChild(del);
+          ul.appendChild(li);
+        });
+      }
+
+      function addTodoItem() {
+        var inp = document.getElementById("lw-todo-input");
+        if (!inp) return;
+        var val = inp.value.trim();
+        if (!val) return;
+        todos.push({ id: Date.now(), text: val, done: false });
+        inp.value = "";
+        saveTodos();
+        renderTodos();
+      }
+
+      document.getElementById("lw-todo-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        addTodoItem();
+      });
+      document.getElementById("lw-todo-btn").addEventListener("click", function (e) {
+        e.preventDefault();
+        addTodoItem();
+      });
+      document.getElementById("lw-todo-paste").addEventListener("click", function () {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(function (txt) {
+            if (txt && txt.trim()) {
+              var inp = document.getElementById("lw-todo-input");
+              inp.value = (inp.value ? inp.value + " " : "") + txt.trim();
+              inp.focus();
+            }
+          }).catch(function () {});
+        }
+      });
+
+      // 7. Buku Jurnal Flipbook 3D Permanen
+      var pages = {
+        1: "Alhamdulillah hari ini memulai aktivitas dengan penuh semangat dan rasa syukur.",
+        2: "Target & Evaluasi Hari Ini:\n1. Menjaga shalat tepat waktu\n2. Menyelesaikan proyek prioritas"
+      };
+      var spreadIdx = 0;
+      try {
+        var savedJ = getSaved("lively_desktop_journal_v2");
+        if (savedJ) pages = JSON.parse(savedJ);
+      } catch (e) {}
+
+      function saveBook() { setSaved("lively_desktop_journal_v2", JSON.stringify(pages)); }
+
+      function renderBook(dir) {
+        var pL = spreadIdx * 2 + 1;
+        var pR = spreadIdx * 2 + 2;
+        var sheet = document.getElementById("lw-turning-sheet");
+        if (sheet && (dir === "next" || dir === "prev")) {
+          sheet.className = "turning-sheet";
+          void sheet.offsetWidth;
+          sheet.classList.add(dir === "next" ? "sheet-anim-next" : "sheet-anim-prev");
+          setTimeout(function () { sheet.className = "turning-sheet"; }, 600);
+        }
+        document.getElementById("lw-book-badge").textContent = "Lembar " + (spreadIdx + 1) + " (Hal. " + pL + " - " + pR + ")";
+        document.getElementById("lw-p-left").textContent = "Hal. " + pL;
+        document.getElementById("lw-p-right").textContent = "Hal. " + pR;
+        document.getElementById("lw-txt-left").value = pages[pL] || "";
+        document.getElementById("lw-txt-right").value = pages[pR] || "";
+        document.getElementById("lw-prev-page").disabled = spreadIdx === 0;
+      }
+
+      window.setActiveBookPage = function (textareaId) {
+        var isLeft = textareaId === "lw-txt-left";
+        document.getElementById("lw-page-box-left").classList.toggle("page-active-ring", isLeft);
+        document.getElementById("lw-page-box-right").classList.toggle("page-active-ring", !isLeft);
+        document.getElementById("lw-badge-left").style.display = isLeft ? "inline-block" : "none";
+        document.getElementById("lw-badge-right").style.display = !isLeft ? "inline-block" : "none";
+      };
+
+      window.openLwBook = function () {
+        renderBook();
+        window.setActiveBookPage("lw-txt-left");
+        var modal = document.getElementById("lw-flipbook-modal");
+        var box = document.getElementById("lw-flipbook-box");
+        modal.classList.add("open");
+        if (box) {
+          box.classList.remove("anim-open");
+          void box.offsetWidth;
+          box.classList.add("anim-open");
+        }
+        setTimeout(function () {
+          if (box) box.classList.remove("anim-open");
+          var leftArea = document.getElementById("lw-txt-left");
+          if (leftArea) leftArea.focus();
+        }, 460);
+      };
+
+      window.closeLwBook = function () {
+        document.getElementById("lw-flipbook-modal").classList.remove("open");
+      };
+
+      document.getElementById("lw-txt-left").addEventListener("input", function (e) {
+        pages[spreadIdx * 2 + 1] = e.target.value;
+        saveBook();
+      });
+      document.getElementById("lw-txt-right").addEventListener("input", function (e) {
+        pages[spreadIdx * 2 + 2] = e.target.value;
+        saveBook();
+      });
+      document.getElementById("lw-prev-page").addEventListener("click", function () {
+        if (spreadIdx > 0) { spreadIdx--; renderBook("prev"); }
+      });
+      document.getElementById("lw-next-page").addEventListener("click", function () {
+        spreadIdx++; renderBook("next");
+      });
+      document.getElementById("lw-book-paste").addEventListener("click", function () {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(function (txt) {
+            if (!txt) return;
+            var isRight = document.getElementById("lw-page-box-right").classList.contains("page-active-ring");
+            var area = document.getElementById(isRight ? "lw-txt-right" : "lw-txt-left");
+            area.value = (area.value ? area.value + "\n" : "") + txt;
+            area.dispatchEvent(new Event("input", { bubbles: true }));
+            area.focus();
+          }).catch(function () {});
+        }
+      });
+
+      // 8. Jembatan Keyboard Komputer Universal untuk Desktop Windows (WorkerW)
+      (function setupKeyboardBridge() {
+        var lastEl = null;
+        var nativeFired = false;
+        var ids = ["lw-todo-input", "lw-txt-left", "lw-txt-right"];
+
+        ids.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("pointerdown", function () {
+            lastEl = el;
+            try { window.focus(); } catch (e) {}
+            setTimeout(function () { el.focus(); }, 0);
+          });
+          el.addEventListener("focus", function () { lastEl = el; });
+          el.addEventListener("input", function () { nativeFired = true; });
+        });
+
+        var shiftNums = { 48: ")", 49: "!", 50: "@", 51: "#", 52: "$", 53: "%", 54: "^", 55: "&", 56: "*", 57: "(" };
+        var codeSymbols = {
+          Space: [" ", " "], Minus: ["-", "_"], Equal: ["=", "+"],
+          BracketLeft: ["[", "{"], BracketRight: ["]", "}"], Backslash: ["\\", "|"],
+          Semicolon: [";", ":"], Quote: ["'", '"'], Backquote: ["`", "~"],
+          Comma: [",", "<"], Period: [".", ">"], Slash: ["/", "?"]
+        };
+        var puncts = {
+          186: [";", ":"], 187: ["=", "+"], 188: [",", "<"], 189: ["-", "_"],
+          190: [".", ">"], 191: ["/", "?"], 192: ["`", "~"], 219: ["[", "{"],
+          220: ["\\", "|"], 221: ["]", "}"], 222: ["'", '"']
+        };
+
+        function getChar(e) {
+          if (e.key && e.key.length === 1 && e.key !== "Process") return e.key;
+          var codeStr = e.code || "";
+          if (codeStr.indexOf("Key") === 0 && codeStr.length === 4) {
+            var letter = codeStr.charAt(3);
+            return e.shiftKey ? letter : letter.toLowerCase();
+          }
+          if (codeStr.indexOf("Digit") === 0 && codeStr.length === 6) {
+            var dCode = 48 + parseInt(codeStr.charAt(5), 10);
+            return e.shiftKey ? (shiftNums[dCode] || "") : codeStr.charAt(5);
+          }
+          if (codeStr.indexOf("Numpad") === 0 && codeStr.length === 7) {
+            return codeStr.charAt(6);
+          }
+          if (codeSymbols[codeStr]) {
+            return e.shiftKey ? codeSymbols[codeStr][1] : codeSymbols[codeStr][0];
+          }
+          var c = e.keyCode || e.which;
+          if (!c) return "";
+          if (c >= 65 && c <= 90) {
+            var ch = String.fromCharCode(c);
+            return e.shiftKey ? ch : ch.toLowerCase();
+          }
+          if (c >= 48 && c <= 57) return e.shiftKey ? (shiftNums[c] || "") : String.fromCharCode(c);
+          if (puncts[c]) return e.shiftKey ? puncts[c][1] : puncts[c][0];
+          if (c === 32) return " ";
+          return "";
+        }
+
+        document.addEventListener("keydown", function (e) {
+          var kbBadge = document.getElementById("lw-kb-status");
+          if (kbBadge) kbBadge.innerHTML = "<span style='color:#34d399;font-weight:700;'>✅ Keyboard Komputer Aktif!</span>";
+
+          var act = document.activeElement;
+          var target = (act && ids.indexOf(act.id) !== -1) ? act : lastEl;
+          if (!target) return;
+
+          var isModalOpen = document.getElementById("lw-flipbook-modal").classList.contains("open");
+          if ((target.id === "lw-txt-left" || target.id === "lw-txt-right") && !isModalOpen) return;
+          if (target.id === "lw-todo-input" && isModalOpen) return;
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+          var prev = target.value;
+          var st = typeof target.selectionStart === "number" ? target.selectionStart : prev.length;
+          var en = typeof target.selectionEnd === "number" ? target.selectionEnd : prev.length;
+          nativeFired = false;
+
+          setTimeout(function () {
+            if (nativeFired || target.value !== prev) return;
+            if (e.key === "Backspace" || e.code === "Backspace" || e.keyCode === 8) {
+              if (st !== en) {
+                target.value = prev.slice(0, st) + prev.slice(en);
+                target.setSelectionRange(st, st);
+              } else if (st > 0) {
+                target.value = prev.slice(0, st - 1) + prev.slice(st);
+                target.setSelectionRange(st - 1, st - 1);
+              }
+              target.dispatchEvent(new Event("input", { bubbles: true }));
+            } else if (e.key === "Enter" || e.code === "Enter" || e.keyCode === 13) {
+              if (target.id === "lw-todo-input") {
+                addTodoItem();
+              } else {
+                target.value = prev.slice(0, st) + "\n" + prev.slice(en);
+                target.setSelectionRange(st + 1, st + 1);
+                target.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+            } else {
+              var ch = getChar(e);
+              if (ch) {
+                target.value = prev.slice(0, st) + ch + prev.slice(en);
+                target.setSelectionRange(st + 1, st + 1);
+                target.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+            }
+          }, 0);
+        }, true);
+      })();
+
+      // 9. Pemutar Murattal Full 114 Surah Non-Stop
+      var audio = document.getElementById("lw-audio");
+      var sel = document.getElementById("lw-surah-select");
+      var sIdx = lwState.defaultSurahIndex || 0;
+      var playing = false;
+
+      sel.innerHTML = SURAH_DATA.map(function (s, idx) {
+        return "<option value='" + idx + "'>" + s.title + " (" + s.arabic + ")</option>";
+      }).join("");
+
+      function setEq(act) {
+        ["eq1", "eq2", "eq3"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.classList.toggle("eq-active", act);
+        });
+        document.getElementById("lw-m-play").textContent = act ? "⏸ Jeda" : "▶ Putar";
+      }
+
+      function loadSurah(idx, auto) {
+        sIdx = (idx + SURAH_DATA.length) % SURAH_DATA.length;
+        var s = SURAH_DATA[sIdx];
+        document.getElementById("lw-surah-name").textContent = s.title;
+        document.getElementById("lw-surah-arabic").textContent = s.arabic;
+        sel.value = String(sIdx);
+        audio.setAttribute("data-bak", "0");
+        audio.src = s.url;
+        if (auto) {
+          audio.play().then(function () { playing = true; setEq(true); }).catch(function () {});
+        } else {
+          playing = false;
+          setEq(false);
+        }
+      }
+
+      audio.addEventListener("error", function () {
+        var s = SURAH_DATA[sIdx];
+        if (s && s.backupUrl && audio.getAttribute("data-bak") !== "1") {
+          audio.setAttribute("data-bak", "1");
+          audio.src = s.backupUrl;
+          if (playing) audio.play().catch(function () {});
+        }
+      });
+
+      document.getElementById("lw-m-play").addEventListener("click", function () {
+        if (!audio.src) loadSurah(sIdx, false);
+        if (audio.paused) {
+          audio.play().then(function () { playing = true; setEq(true); }).catch(function () {});
+        } else {
+          audio.pause();
+          playing = false;
+          setEq(false);
+        }
+      });
+      document.getElementById("lw-m-prev").addEventListener("click", function () { loadSurah(sIdx - 1, playing); });
+      document.getElementById("lw-m-next").addEventListener("click", function () { loadSurah(sIdx + 1, playing); });
+      sel.addEventListener("change", function (e) { loadSurah(parseInt(e.target.value, 10), playing); });
+      document.getElementById("lw-m-vol").addEventListener("input", function (e) { audio.volume = parseFloat(e.target.value); });
+
+      function fmtT(sec) {
+        if (!sec || isNaN(sec)) return "00:00";
+        return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(Math.floor(sec % 60)).padStart(2, "0");
+      }
+      audio.addEventListener("timeupdate", function () {
+        if (audio.duration) {
+          document.getElementById("lw-seek-bar").value = (audio.currentTime / audio.duration) * 100;
+          document.getElementById("lw-cur-time").textContent = fmtT(audio.currentTime);
+          document.getElementById("lw-dur-time").textContent = fmtT(audio.duration);
+        }
+      });
+      document.getElementById("lw-seek-bar").addEventListener("input", function (e) {
+        if (audio.duration) audio.currentTime = (parseFloat(e.target.value) / 100) * audio.duration;
+      });
+      audio.addEventListener("ended", function () { loadSurah(sIdx + 1, true); });
+      window.addEventListener("blur", function () {
+        if (playing && audio.paused) audio.play().catch(function () {});
+      });
+
+      // 10. Partikel Cahaya Halus
+      var canvas = document.getElementById("particle-canvas");
+      if (canvas && canvas.getContext) {
+        var ctx = canvas.getContext("2d");
+        var resizeC = function () { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+        resizeC();
+        window.addEventListener("resize", resizeC);
+        var pts = [];
+        for (var p = 0; p < 36; p++) {
+          pts.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.2 + 0.8,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: -(Math.random() * 0.38 + 0.1),
+            a: Math.random() * 0.45 + 0.2,
+            g: Math.random() > 0.45
+          });
+        }
+        var animP = function () {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (lwState.particlesEnabled) {
+            for (var i = 0; i < pts.length; i++) {
+              var pt = pts[i];
+              pt.x += pt.vx;
+              pt.y += pt.vy;
+              if (pt.y < -10) { pt.y = canvas.height + 10; pt.x = Math.random() * canvas.width; }
+              if (pt.x < -10) pt.x = canvas.width + 10;
+              if (pt.x > canvas.width + 10) pt.x = -10;
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+              ctx.fillStyle = pt.g ? "rgba(253,230,138," + pt.a + ")" : "rgba(110,231,183," + pt.a + ")";
+              ctx.fill();
+            }
+          }
+          requestAnimationFrame(animP);
+        };
+        animP();
+      }
+
+      // Jalankan seluruh modul seketika saat halaman dimuat
+      applyComposition();
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderCalendar();
+      fetchWeather(lwState.city);
+      renderTodos();
+      renderBook();
+      loadSurah(sIdx, false);
+    })(
+      {"authorB64":"TXVoaWJ1ZGRpbiwgUy5QZA==","photoPosition":"full","photoSplit":"40","widgetDist":"merata","clockFormat":"24","city":"Takengon","particlesEnabled":true,"defaultSurahIndex":0},
+      [{"num":1,"title":"1. QS. Al-Fatihah","arabic":"سورة الفاتحة","url":"https://server8.mp3quran.net/afs/001.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/001.mp3"},{"num":2,"title":"2. QS. Al-Baqarah","arabic":"سورة البقرة","url":"https://server8.mp3quran.net/afs/002.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/002.mp3"},{"num":3,"title":"3. QS. Ali 'Imran","arabic":"سورة آل عمران","url":"https://server8.mp3quran.net/afs/003.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/003.mp3"},{"num":4,"title":"4. QS. An-Nisa'","arabic":"سورة النساء","url":"https://server8.mp3quran.net/afs/004.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/004.mp3"},{"num":5,"title":"5. QS. Al-Ma'idah","arabic":"سورة المائدة","url":"https://server8.mp3quran.net/afs/005.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/005.mp3"},{"num":6,"title":"6. QS. Al-An'am","arabic":"سورة الأنعام","url":"https://server8.mp3quran.net/afs/006.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/006.mp3"},{"num":7,"title":"7. QS. Al-A'raf","arabic":"سورة الأعراف","url":"https://server8.mp3quran.net/afs/007.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/007.mp3"},{"num":8,"title":"8. QS. Al-Anfal","arabic":"سورة الأنفال","url":"https://server8.mp3quran.net/afs/008.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/008.mp3"},{"num":9,"title":"9. QS. At-Taubah","arabic":"سورة التوبة","url":"https://server8.mp3quran.net/afs/009.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/009.mp3"},{"num":10,"title":"10. QS. Yunus","arabic":"سورة يونس","url":"https://server8.mp3quran.net/afs/010.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/010.mp3"},{"num":11,"title":"11. QS. Hud","arabic":"سورة هود","url":"https://server8.mp3quran.net/afs/011.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/011.mp3"},{"num":12,"title":"12. QS. Yusuf","arabic":"سورة يوسف","url":"https://server8.mp3quran.net/afs/012.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/012.mp3"},{"num":13,"title":"13. QS. Ar-Ra'd","arabic":"سورة الرعد","url":"https://server8.mp3quran.net/afs/013.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/013.mp3"},{"num":14,"title":"14. QS. Ibrahim","arabic":"سورة إبراهيم","url":"https://server8.mp3quran.net/afs/014.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/014.mp3"},{"num":15,"title":"15. QS. Al-Hijr","arabic":"سورة الحجر","url":"https://server8.mp3quran.net/afs/015.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/015.mp3"},{"num":16,"title":"16. QS. An-Nahl","arabic":"سورة النحل","url":"https://server8.mp3quran.net/afs/016.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/016.mp3"},{"num":17,"title":"17. QS. Al-Isra'","arabic":"سورة الإسراء","url":"https://server8.mp3quran.net/afs/017.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/017.mp3"},{"num":18,"title":"18. QS. Al-Kahf","arabic":"سورة الكهف","url":"https://server8.mp3quran.net/afs/018.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/018.mp3"},{"num":19,"title":"19. QS. Maryam","arabic":"سورة مريم","url":"https://server8.mp3quran.net/afs/019.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/019.mp3"},{"num":20,"title":"20. QS. Taha","arabic":"سورة طه","url":"https://server8.mp3quran.net/afs/020.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/020.mp3"},{"num":21,"title":"21. QS. Al-Anbiya'","arabic":"سورة الأنبياء","url":"https://server8.mp3quran.net/afs/021.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/021.mp3"},{"num":22,"title":"22. QS. Al-Hajj","arabic":"سورة الحج","url":"https://server8.mp3quran.net/afs/022.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/022.mp3"},{"num":23,"title":"23. QS. Al-Mu'minun","arabic":"سورة المؤمنون","url":"https://server8.mp3quran.net/afs/023.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/023.mp3"},{"num":24,"title":"24. QS. An-Nur","arabic":"سورة النور","url":"https://server8.mp3quran.net/afs/024.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/024.mp3"},{"num":25,"title":"25. QS. Al-Furqan","arabic":"سورة الفرقان","url":"https://server8.mp3quran.net/afs/025.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/025.mp3"},{"num":26,"title":"26. QS. Asy-Syu'ara'","arabic":"سورة الشعراء","url":"https://server8.mp3quran.net/afs/026.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/026.mp3"},{"num":27,"title":"27. QS. An-Naml","arabic":"سورة النمل","url":"https://server8.mp3quran.net/afs/027.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/027.mp3"},{"num":28,"title":"28. QS. Al-Qasas","arabic":"سورة القصص","url":"https://server8.mp3quran.net/afs/028.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/028.mp3"},{"num":29,"title":"29. QS. Al-'Ankabut","arabic":"سورة العنكبوت","url":"https://server8.mp3quran.net/afs/029.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/029.mp3"},{"num":30,"title":"30. QS. Ar-Rum","arabic":"سورة الروم","url":"https://server8.mp3quran.net/afs/030.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/030.mp3"},{"num":31,"title":"31. QS. Luqman","arabic":"سورة لقمان","url":"https://server8.mp3quran.net/afs/031.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/031.mp3"},{"num":32,"title":"32. QS. As-Sajdah","arabic":"سورة السجدة","url":"https://server8.mp3quran.net/afs/032.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/032.mp3"},{"num":33,"title":"33. QS. Al-Ahzab","arabic":"سورة الأحزاب","url":"https://server8.mp3quran.net/afs/033.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/033.mp3"},{"num":34,"title":"34. QS. Saba'","arabic":"سورة سبأ","url":"https://server8.mp3quran.net/afs/034.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/034.mp3"},{"num":35,"title":"35. QS. Fatir","arabic":"سورة فاطر","url":"https://server8.mp3quran.net/afs/035.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/035.mp3"},{"num":36,"title":"36. QS. Yasin","arabic":"سورة يس","url":"https://server8.mp3quran.net/afs/036.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/036.mp3"},{"num":37,"title":"37. QS. As-Saffat","arabic":"سورة الصافات","url":"https://server8.mp3quran.net/afs/037.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/037.mp3"},{"num":38,"title":"38. QS. Sad","arabic":"سورة ص","url":"https://server8.mp3quran.net/afs/038.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/038.mp3"},{"num":39,"title":"39. QS. Az-Zumar","arabic":"سورة الزمر","url":"https://server8.mp3quran.net/afs/039.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/039.mp3"},{"num":40,"title":"40. QS. Ghafir","arabic":"سورة غافر","url":"https://server8.mp3quran.net/afs/040.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/040.mp3"},{"num":41,"title":"41. QS. Fussilat","arabic":"سورة فصلت","url":"https://server8.mp3quran.net/afs/041.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/041.mp3"},{"num":42,"title":"42. QS. Asy-Syura","arabic":"سورة الشورى","url":"https://server8.mp3quran.net/afs/042.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/042.mp3"},{"num":43,"title":"43. QS. Az-Zukhruf","arabic":"سورة الزخرف","url":"https://server8.mp3quran.net/afs/043.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/043.mp3"},{"num":44,"title":"44. QS. Ad-Dukhan","arabic":"سورة الدخان","url":"https://server8.mp3quran.net/afs/044.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/044.mp3"},{"num":45,"title":"45. QS. Al-Jasiyah","arabic":"سورة الجاثية","url":"https://server8.mp3quran.net/afs/045.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/045.mp3"},{"num":46,"title":"46. QS. Al-Ahqaf","arabic":"سورة الأحقاف","url":"https://server8.mp3quran.net/afs/046.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/046.mp3"},{"num":47,"title":"47. QS. Muhammad","arabic":"سورة محمد","url":"https://server8.mp3quran.net/afs/047.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/047.mp3"},{"num":48,"title":"48. QS. Al-Fath","arabic":"سورة الفتح","url":"https://server8.mp3quran.net/afs/048.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/048.mp3"},{"num":49,"title":"49. QS. Al-Hujurat","arabic":"سورة الحجرات","url":"https://server8.mp3quran.net/afs/049.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/049.mp3"},{"num":50,"title":"50. QS. Qaf","arabic":"سورة ق","url":"https://server8.mp3quran.net/afs/050.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/050.mp3"},{"num":51,"title":"51. QS. Az-Zariyat","arabic":"سورة الذاريات","url":"https://server8.mp3quran.net/afs/051.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/051.mp3"},{"num":52,"title":"52. QS. At-Tur","arabic":"سورة الطور","url":"https://server8.mp3quran.net/afs/052.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/052.mp3"},{"num":53,"title":"53. QS. An-Najm","arabic":"سورة النجم","url":"https://server8.mp3quran.net/afs/053.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/053.mp3"},{"num":54,"title":"54. QS. Al-Qamar","arabic":"سورة القمر","url":"https://server8.mp3quran.net/afs/054.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/054.mp3"},{"num":55,"title":"55. QS. Ar-Rahman","arabic":"سورة الرحمن","url":"https://server8.mp3quran.net/afs/055.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/055.mp3"},{"num":56,"title":"56. QS. Al-Waqi'ah","arabic":"سورة الواقعة","url":"https://server8.mp3quran.net/afs/056.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/056.mp3"},{"num":57,"title":"57. QS. Al-Hadid","arabic":"سورة الحديد","url":"https://server8.mp3quran.net/afs/057.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/057.mp3"},{"num":58,"title":"58. QS. Al-Mujadilah","arabic":"سورة المجادلة","url":"https://server8.mp3quran.net/afs/058.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/058.mp3"},{"num":59,"title":"59. QS. Al-Hasyr","arabic":"سورة الحشر","url":"https://server8.mp3quran.net/afs/059.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/059.mp3"},{"num":60,"title":"60. QS. Al-Mumtahanah","arabic":"سورة الممتحنة","url":"https://server8.mp3quran.net/afs/060.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/060.mp3"},{"num":61,"title":"61. QS. As-Saff","arabic":"سورة الصف","url":"https://server8.mp3quran.net/afs/061.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/061.mp3"},{"num":62,"title":"62. QS. Al-Jumu'ah","arabic":"سورة الجمعة","url":"https://server8.mp3quran.net/afs/062.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/062.mp3"},{"num":63,"title":"63. QS. Al-Munafiqun","arabic":"سورة المنافقون","url":"https://server8.mp3quran.net/afs/063.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/063.mp3"},{"num":64,"title":"64. QS. At-Taghabun","arabic":"سورة التغابن","url":"https://server8.mp3quran.net/afs/064.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/064.mp3"},{"num":65,"title":"65. QS. At-Talaq","arabic":"سورة الطلاق","url":"https://server8.mp3quran.net/afs/065.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/065.mp3"},{"num":66,"title":"66. QS. At-Tahrim","arabic":"سورة التحريم","url":"https://server8.mp3quran.net/afs/066.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/066.mp3"},{"num":67,"title":"67. QS. Al-Mulk","arabic":"سورة الملك","url":"https://server8.mp3quran.net/afs/067.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/067.mp3"},{"num":68,"title":"68. QS. Al-Qalam","arabic":"سورة القلم","url":"https://server8.mp3quran.net/afs/068.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/068.mp3"},{"num":69,"title":"69. QS. Al-Haqqah","arabic":"سورة الحاقة","url":"https://server8.mp3quran.net/afs/069.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/069.mp3"},{"num":70,"title":"70. QS. Al-Ma'arij","arabic":"سورة المعارج","url":"https://server8.mp3quran.net/afs/070.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/070.mp3"},{"num":71,"title":"71. QS. Nuh","arabic":"سورة نوح","url":"https://server8.mp3quran.net/afs/071.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/071.mp3"},{"num":72,"title":"72. QS. Al-Jinn","arabic":"سورة الجن","url":"https://server8.mp3quran.net/afs/072.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/072.mp3"},{"num":73,"title":"73. QS. Al-Muzzammil","arabic":"سورة المزمل","url":"https://server8.mp3quran.net/afs/073.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/073.mp3"},{"num":74,"title":"74. QS. Al-Muddassir","arabic":"سورة المدثر","url":"https://server8.mp3quran.net/afs/074.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/074.mp3"},{"num":75,"title":"75. QS. Al-Qiyamah","arabic":"سورة القيامة","url":"https://server8.mp3quran.net/afs/075.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/075.mp3"},{"num":76,"title":"76. QS. Al-Insan","arabic":"سورة الإنسان","url":"https://server8.mp3quran.net/afs/076.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/076.mp3"},{"num":77,"title":"77. QS. Al-Mursalat","arabic":"سورة المرسلات","url":"https://server8.mp3quran.net/afs/077.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/077.mp3"},{"num":78,"title":"78. QS. An-Naba'","arabic":"سورة النبأ","url":"https://server8.mp3quran.net/afs/078.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/078.mp3"},{"num":79,"title":"79. QS. An-Nazi'at","arabic":"سورة النازعات","url":"https://server8.mp3quran.net/afs/079.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/079.mp3"},{"num":80,"title":"80. QS. 'Abasa","arabic":"سورة عبس","url":"https://server8.mp3quran.net/afs/080.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/080.mp3"},{"num":81,"title":"81. QS. At-Takwir","arabic":"سورة التكوير","url":"https://server8.mp3quran.net/afs/081.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/081.mp3"},{"num":82,"title":"82. QS. Al-Infitar","arabic":"سورة الانفطار","url":"https://server8.mp3quran.net/afs/082.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/082.mp3"},{"num":83,"title":"83. QS. Al-Mutaffifin","arabic":"سورة المطففين","url":"https://server8.mp3quran.net/afs/083.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/083.mp3"},{"num":84,"title":"84. QS. Al-Insyiqaq","arabic":"سورة الانشقاق","url":"https://server8.mp3quran.net/afs/084.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/084.mp3"},{"num":85,"title":"85. QS. Al-Buruj","arabic":"سورة البروج","url":"https://server8.mp3quran.net/afs/085.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/085.mp3"},{"num":86,"title":"86. QS. At-Tariq","arabic":"سورة الطارق","url":"https://server8.mp3quran.net/afs/086.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/086.mp3"},{"num":87,"title":"87. QS. Al-A'la","arabic":"سورة الأعلى","url":"https://server8.mp3quran.net/afs/087.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/087.mp3"},{"num":88,"title":"88. QS. Al-Ghasyiyah","arabic":"سورة الغاشية","url":"https://server8.mp3quran.net/afs/088.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/088.mp3"},{"num":89,"title":"89. QS. Al-Fajr","arabic":"سورة الفجر","url":"https://server8.mp3quran.net/afs/089.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/089.mp3"},{"num":90,"title":"90. QS. Al-Balad","arabic":"سورة البلد","url":"https://server8.mp3quran.net/afs/090.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/090.mp3"},{"num":91,"title":"91. QS. Asy-Syams","arabic":"سورة الشمس","url":"https://server8.mp3quran.net/afs/091.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/091.mp3"},{"num":92,"title":"92. QS. Al-Lail","arabic":"سورة الليل","url":"https://server8.mp3quran.net/afs/092.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/092.mp3"},{"num":93,"title":"93. QS. Ad-Duha","arabic":"سورة الضحى","url":"https://server8.mp3quran.net/afs/093.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/093.mp3"},{"num":94,"title":"94. QS. Asy-Syarh","arabic":"سورة الشرح","url":"https://server8.mp3quran.net/afs/094.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/094.mp3"},{"num":95,"title":"95. QS. At-Tin","arabic":"سورة التين","url":"https://server8.mp3quran.net/afs/095.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/095.mp3"},{"num":96,"title":"96. QS. Al-'Alaq","arabic":"سورة العلق","url":"https://server8.mp3quran.net/afs/096.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/096.mp3"},{"num":97,"title":"97. QS. Al-Qadr","arabic":"سورة القدر","url":"https://server8.mp3quran.net/afs/097.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/097.mp3"},{"num":98,"title":"98. QS. Al-Bayyinah","arabic":"سورة البينة","url":"https://server8.mp3quran.net/afs/098.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/098.mp3"},{"num":99,"title":"99. QS. Az-Zalzalah","arabic":"سورة الزلزلة","url":"https://server8.mp3quran.net/afs/099.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/099.mp3"},{"num":100,"title":"100. QS. Al-'Adiyat","arabic":"سورة العاديات","url":"https://server8.mp3quran.net/afs/100.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/100.mp3"},{"num":101,"title":"101. QS. Al-Qari'ah","arabic":"سورة القارعة","url":"https://server8.mp3quran.net/afs/101.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/101.mp3"},{"num":102,"title":"102. QS. At-Takasur","arabic":"سورة التكاثر","url":"https://server8.mp3quran.net/afs/102.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/102.mp3"},{"num":103,"title":"103. QS. Al-'Asr","arabic":"سورة العصر","url":"https://server8.mp3quran.net/afs/103.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/103.mp3"},{"num":104,"title":"104. QS. Al-Humazah","arabic":"سورة الهمزة","url":"https://server8.mp3quran.net/afs/104.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/104.mp3"},{"num":105,"title":"105. QS. Al-Fil","arabic":"سورة الفيل","url":"https://server8.mp3quran.net/afs/105.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/105.mp3"},{"num":106,"title":"106. QS. Quraisy","arabic":"سورة قريش","url":"https://server8.mp3quran.net/afs/106.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/106.mp3"},{"num":107,"title":"107. QS. Al-Ma'un","arabic":"سورة الماعون","url":"https://server8.mp3quran.net/afs/107.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/107.mp3"},{"num":108,"title":"108. QS. Al-Kausar","arabic":"سورة الكوثر","url":"https://server8.mp3quran.net/afs/108.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/108.mp3"},{"num":109,"title":"109. QS. Al-Kafirun","arabic":"سورة الكافرون","url":"https://server8.mp3quran.net/afs/109.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/109.mp3"},{"num":110,"title":"110. QS. An-Nasr","arabic":"سورة النصر","url":"https://server8.mp3quran.net/afs/110.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/110.mp3"},{"num":111,"title":"111. QS. Al-Lahab","arabic":"سورة المسد","url":"https://server8.mp3quran.net/afs/111.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/111.mp3"},{"num":112,"title":"112. QS. Al-Ikhlas","arabic":"سورة الإخلاص","url":"https://server8.mp3quran.net/afs/112.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/112.mp3"},{"num":113,"title":"113. QS. Al-Falaq","arabic":"سورة الفلق","url":"https://server8.mp3quran.net/afs/113.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/113.mp3"},{"num":114,"title":"114. QS. An-Nas","arabic":"سورة الناس","url":"https://server8.mp3quran.net/afs/114.mp3","backupUrl":"https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/114.mp3"}],
+      {"01-01":"Tahun Baru Masehi","05-01":"Hari Buruh Internasional","06-01":"Hari Lahir Pancasila","08-17":"Hari Kemerdekaan RI","12-25":"Hari Raya Natal"},
+      {"2025-01-27":"Isra Mikraj Nabi Muhammad SAW","2025-01-29":"Tahun Baru Imlek 2576","2025-03-29":"Hari Suci Nyepi","2025-03-31":"Hari Raya Idul Fitri 1446 H","2025-04-01":"Hari Raya Idul Fitri 1446 H","2025-04-18":"Wafat Isa Almasih","2025-05-12":"Hari Raya Waisak 2569","2025-05-29":"Kenaikan Isa Almasih","2025-06-06":"Hari Raya Idul Adha 1446 H","2025-06-27":"Tahun Baru Islam 1447 H","2025-09-05":"Maulid Nabi Muhammad SAW","2026-01-16":"Isra Mikraj Nabi Muhammad SAW","2026-02-17":"Tahun Baru Imlek 2577","2026-03-19":"Hari Suci Nyepi","2026-03-20":"Hari Raya Idul Fitri 1447 H","2026-03-21":"Hari Raya Idul Fitri 1447 H","2026-04-03":"Wafat Isa Almasih","2026-05-14":"Kenaikan Isa Almasih","2026-05-27":"Hari Raya Idul Adha 1447 H","2026-05-31":"Hari Raya Waisak 2570","2026-06-16":"Tahun Baru Islam 1448 H","2026-08-25":"Maulid Nabi Muhammad SAW","2027-01-05":"Isra Mikraj Nabi Muhammad SAW","2027-02-06":"Tahun Baru Imlek 2578","2027-03-09":"Hari Raya Idul Fitri 1448 H","2027-03-10":"Hari Raya Idul Fitri 1448 H","2027-03-26":"Wafat Isa Almasih","2027-05-06":"Kenaikan Isa Almasih","2027-05-16":"Hari Raya Idul Adha 1448 H","2027-05-20":"Hari Raya Waisak 2571","2027-06-06":"Tahun Baru Islam 1449 H","2027-08-15":"Maulid Nabi Muhammad SAW"},
+      {"1-1":"Tahun Baru Islam 1 Muharram","3-12":"Maulid Nabi Muhammad SAW","7-27":"Isra Mikraj Nabi Muhammad SAW","10-1":"Hari Raya Idul Fitri","10-2":"Hari Raya Idul Fitri (Hari Kedua)","12-10":"Hari Raya Idul Adha"}
+    );
+  </script>
+</body>
+</html>
